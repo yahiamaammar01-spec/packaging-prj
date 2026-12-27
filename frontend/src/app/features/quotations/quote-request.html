@@ -1,0 +1,81 @@
+<div class="container wrap">
+  @if (sent(); as s) {
+    <div class="section">
+      <div class="card card-pad done">
+        <span class="ok"><app-icon [name]="'check'" [size]="34" /></span>
+        <h1>{{ 'quote.sent_title' | t }}</h1>
+        <p class="muted">{{ 'quote.sent_text' | t: { ref: s.reference } }}</p>
+        <div><span class="muted small">{{ 'order.reference' | t }}</span><h2>{{ s.reference }}</h2></div>
+        <a class="btn" [routerLink]="['/devis', s.reference]" [queryParams]="{ token: s.access_token }">{{ 'quote.follow' | t }}</a>
+      </div>
+    </div>
+  } @else {
+    <div class="page-head">
+      <span class="kicker">{{ 'nav.custom' | t }}</span>
+      <h1>{{ 'quote.title' | t }}</h1>
+      <p class="muted">{{ 'quote.subtitle' | t }}</p>
+    </div>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <section class="card card-pad">
+        <h2>{{ 'quote.request' | t }}</h2>
+        <div class="form-grid">
+          <div class="field full"><label for="pt">{{ 'quote.product_type' | t }} *</label><input id="pt" class="input" formControlName="product_type" placeholder="Sac kraft, boîte pizza, film étirable…" /></div>
+          <div class="field"><label for="mt">{{ 'quote.material' | t }}</label><input id="mt" class="input" formControlName="material" /></div>
+          <div class="field"><label for="cl">{{ 'quote.color' | t }}</label><input id="cl" class="input" formControlName="color" /></div>
+          <div class="field"><label for="qt">{{ 'quote.quantity' | t }} *</label><input id="qt" class="input" type="number" min="1" formControlName="quantity" /></div>
+          <div class="field"><label for="dd">{{ 'quote.desired_date' | t }}</label><input id="dd" class="input" type="date" formControlName="desired_date" /></div>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <span class="label">{{ 'quote.dimensions' | t }}</span>
+          <div class="dims">
+            <input class="input" type="number" min="0" step="any" formControlName="length" [placeholder]="'quote.length' | t" [attr.aria-label]="'quote.length' | t" />
+            <input class="input" type="number" min="0" step="any" formControlName="width" [placeholder]="'quote.width' | t" [attr.aria-label]="'quote.width' | t" />
+            <input class="input" type="number" min="0" step="any" formControlName="height" [placeholder]="'quote.height' | t" [attr.aria-label]="'quote.height' | t" />
+            <input class="input" type="number" min="0" step="any" formControlName="thickness" [placeholder]="'quote.thickness' | t" [attr.aria-label]="'quote.thickness' | t" />
+            <select class="select" formControlName="dimension_unit" [attr.aria-label]="'quote.unit' | t"><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-pad">
+        <h2>{{ 'quote.printing' | t }}</h2>
+        <label class="check"><input type="checkbox" formControlName="printing_required" /> {{ 'quote.printing' | t }}</label>
+        @if (form.value.printing_required) {
+          <div class="form-grid" style="margin-top:14px">
+            <div class="field"><label for="pc">{{ 'quote.printing_colors' | t }}</label><input id="pc" class="input" type="number" min="0" max="12" formControlName="printing_colors" /></div>
+            <div class="field full"><label for="pd">{{ 'quote.printing_details' | t }}</label><textarea id="pd" class="textarea" rows="3" formControlName="printing_details"></textarea></div>
+          </div>
+        }
+        <div class="grid grid-2" style="margin-top:14px">
+          <div class="field">
+            <span class="label">{{ 'quote.logo' | t }}</span>
+            <label class="drop"><app-icon [name]="'upload'" /> {{ 'quote.logo' | t }}<input type="file" multiple accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.webp" (change)="pick($event, 'logo')" /></label>
+            <div class="files">@for (f of logos(); track $index) { <span class="file">{{ f.name }} <button type="button" (click)="drop('logo', $index)" aria-label="Retirer"><app-icon [name]="'close'" [size]="14" /></button></span> }</div>
+          </div>
+          <div class="field">
+            <span class="label">{{ 'quote.references' | t }}</span>
+            <label class="drop"><app-icon [name]="'image'" /> {{ 'quote.references' | t }}<input type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.webp" (change)="pick($event, 'ref')" /></label>
+            <div class="files">@for (f of refs(); track $index) { <span class="file">{{ f.name }} <button type="button" (click)="drop('ref', $index)" aria-label="Retirer"><app-icon [name]="'close'" [size]="14" /></button></span> }</div>
+          </div>
+        </div>
+        <p class="hint">{{ 'quote.files_hint' | t }}</p>
+        <div class="field"><label for="in">{{ 'quote.instructions' | t }}</label><textarea id="in" class="textarea" rows="4" formControlName="instructions"></textarea></div>
+      </section>
+
+      <section class="card card-pad">
+        <h2>{{ 'quote.contact' | t }}</h2>
+        <div class="form-grid">
+          <div class="field"><label for="cn">{{ 'checkout.name' | t }} *</label><input id="cn" class="input" formControlName="contact_name" autocomplete="name" /></div>
+          <div class="field"><label for="co">{{ 'checkout.company' | t }}</label><input id="co" class="input" formControlName="company_name" autocomplete="organization" /></div>
+          <div class="field"><label for="em">{{ 'checkout.email' | t }} *</label><input id="em" class="input" type="email" formControlName="email" autocomplete="email" /></div>
+          <div class="field"><label for="ph">{{ 'checkout.phone' | t }} *</label><input id="ph" class="input" type="tel" formControlName="phone" autocomplete="tel" /></div>
+          <div class="field full"><label for="dl">{{ 'quote.delivery' | t }}</label><input id="dl" class="input" formControlName="delivery_location" /></div>
+        </div>
+      </section>
+
+      @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
+      @if (form.invalid && form.touched) { <div class="alert alert-warning small">* {{ 'common.error' | t }}</div> }
+      <button class="btn btn-lg" type="submit" [disabled]="submitting()"><app-icon [name]="'file'" /> {{ 'quote.submit' | t }}</button>
+    </form>
+  }
+</div>

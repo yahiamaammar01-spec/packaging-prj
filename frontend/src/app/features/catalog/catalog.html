@@ -1,0 +1,97 @@
+<div class="container">
+  <div class="page-head">
+    <nav class="breadcrumb">
+      <a routerLink="/">{{ 'nav.home' | t }}</a> / <a routerLink="/catalogue">{{ 'nav.catalog' | t }}</a>
+      @if (heading()) { / <span>{{ heading() }}</span> }
+    </nav>
+    <h1>
+      @if (state().q) { {{ 'catalog.search_for' | t: { q: state().q! } }} }
+      @else { {{ heading() ?? ('catalog.title' | t) }} }
+    </h1>
+    @if (category()?.description) { <p class="muted">{{ category()!.description }}</p> }
+  </div>
+
+  @if (category()?.children?.length) {
+    <div class="subcats">
+      @for (c of category()!.children; track c.id) { <a class="chip" [routerLink]="['/categorie', c.slug]">{{ c.name }}</a> }
+    </div>
+  }
+
+  <div class="layout">
+    <aside class="filters" [class.open]="filtersOpen()">
+      <div class="f-head">
+        <h3>{{ 'catalog.filters' | t }}</h3>
+        <button class="btn btn-ghost btn-sm" (click)="clear()">{{ 'catalog.clear' | t }}</button>
+      </div>
+
+      <div class="f-block">
+        <div class="label">{{ 'nav.categories' | t }}</div>
+        <a routerLink="/catalogue" [queryParams]="state().q ? { q: state().q } : {}" [class.active]="!state().slug">{{ 'catalog.all_categories' | t }}</a>
+        @for (c of categories(); track c.id) {
+          <a [routerLink]="['/categorie', c.slug]" [class.active]="state().slug === c.slug">{{ c.name }} <span class="muted">{{ c.product_count }}</span></a>
+        }
+      </div>
+
+      @if (facets()?.materials?.length) {
+        <div class="f-block">
+          <label class="label" for="f-mat">{{ 'catalog.material' | t }}</label>
+          <select id="f-mat" class="select input-sm" [ngModel]="state().material ?? ''" (ngModelChange)="setQuery({ material: $event || null })">
+            <option value="">{{ 'catalog.any' | t }}</option>
+            @for (m of facets()!.materials; track m) { <option [value]="m">{{ m }}</option> }
+          </select>
+        </div>
+      }
+      @if (facets()?.colors?.length) {
+        <div class="f-block">
+          <label class="label" for="f-col">{{ 'catalog.color' | t }}</label>
+          <select id="f-col" class="select input-sm" [ngModel]="state().color ?? ''" (ngModelChange)="setQuery({ color: $event || null })">
+            <option value="">{{ 'catalog.any' | t }}</option>
+            @for (c of facets()!.colors; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        </div>
+      }
+      <div class="f-block">
+        <div class="label">{{ 'catalog.price' | t }}</div>
+        <div class="price-range">
+          <input class="input input-sm" type="number" min="0" [placeholder]="'catalog.min' | t" [(ngModel)]="minPrice" />
+          <input class="input input-sm" type="number" min="0" [placeholder]="'catalog.max' | t" [(ngModel)]="maxPrice" />
+          <button class="btn btn-sm" (click)="applyPrice()">OK</button>
+        </div>
+      </div>
+      <div class="f-block">
+        <label class="check"><input type="checkbox" [checked]="state().in_stock" (change)="setQuery({ stock: state().in_stock ? null : 1 })" /> {{ 'catalog.in_stock' | t }}</label>
+      </div>
+      <button class="btn btn-block show-mobile" (click)="filtersOpen.set(false)">{{ 'catalog.apply' | t }}</button>
+    </aside>
+
+    <section class="results">
+      <div class="toolbar">
+        <button class="btn btn-light btn-sm show-mobile" (click)="filtersOpen.set(true)"><app-icon [name]="'layers'" [size]="16" /> {{ 'catalog.filters' | t }}</button>
+        <span class="muted small">{{ 'catalog.results' | t: { n: result()?.total ?? 0 } }}</span>
+        <span class="spacer"></span>
+        <label class="sort small">{{ 'catalog.sort' | t }}
+          <select class="select input-sm" [ngModel]="state().sort" (ngModelChange)="setQuery({ sort: $event })">
+            @for (s of sorts; track s.v) { <option [value]="s.v">{{ s.k | t }}</option> }
+          </select>
+        </label>
+      </div>
+
+      @if (loading() && !result()) {
+        <div class="products-grid">@for (i of [1,2,3,4,5,6,7,8]; track i) { <div class="skeleton" style="height: 340px"></div> }</div>
+      } @else if (error()) {
+        <div class="alert alert-error">{{ 'common.error' | t }}</div>
+      } @else if (result()?.items?.length) {
+        <div class="products-grid" [class.dim]="loading()">
+          @for (p of result()!.items; track p.id) { <app-product-card [product]="p" /> }
+        </div>
+        <app-pagination [page]="result()!.page" [pages]="result()!.pages" (go)="setQuery({ page: $event })" />
+      } @else {
+        <div class="empty card card-pad center">
+          <app-icon [name]="'search'" [size]="40" />
+          <p>{{ 'catalog.empty' | t }}</p>
+          <a routerLink="/devis" class="btn btn-outline">{{ 'product.request_quote' | t }}</a>
+        </div>
+      }
+    </section>
+  </div>
+</div>

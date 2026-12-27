@@ -1,0 +1,91 @@
+<div class="container">
+  <div class="page-head">
+    <nav class="breadcrumb"><a routerLink="/panier">{{ 'cart.title' | t }}</a> / <span>{{ 'checkout.title' | t }}</span></nav>
+    <h1>{{ 'checkout.title' | t }}</h1>
+  </div>
+
+  @if (cart.cart(); as c) {
+    @if (!c.items.length) {
+      <div class="card card-pad center"><p>{{ 'cart.empty' | t }}</p><a class="btn" routerLink="/catalogue">{{ 'nav.catalog' | t }}</a></div>
+    } @else {
+      <form class="layout" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div>
+          @if (!auth.isLoggedIn()) {
+            <div class="alert alert-info" style="margin-bottom:18px">{{ 'checkout.login_hint' | t }} <a routerLink="/connexion" [queryParams]="{ redirect: '/commande' }">{{ 'nav.login' | t }}</a></div>
+          }
+          <section class="card card-pad">
+            <h2><span class="step">1</span>{{ 'checkout.contact' | t }}</h2>
+            <div class="form-grid">
+              <div class="field full"><label for="cn">{{ 'checkout.name' | t }} *</label><input id="cn" class="input" formControlName="customer_name" autocomplete="name" /></div>
+              <div class="field"><label for="em">{{ 'checkout.email' | t }} *</label><input id="em" class="input" type="email" formControlName="email" autocomplete="email" /></div>
+              <div class="field"><label for="ph">{{ 'checkout.phone' | t }} *</label><input id="ph" class="input" type="tel" formControlName="phone" autocomplete="tel" /></div>
+              <div class="field"><label for="co">{{ 'checkout.company' | t }} <span class="muted">({{ 'common.optional' | t }})</span></label><input id="co" class="input" formControlName="company_name" autocomplete="organization" /></div>
+              <div class="field"><label for="tx">{{ 'checkout.tax_id' | t }} <span class="muted">({{ 'common.optional' | t }})</span></label><input id="tx" class="input" formControlName="tax_id" /></div>
+            </div>
+          </section>
+
+          <section class="card card-pad">
+            <h2><span class="step">2</span>{{ 'checkout.delivery' | t }}</h2>
+            @if (addresses().length) {
+              <div class="addr-list">
+                @for (a of addresses(); track a.id) {
+                  <label class="radio-card" [class.active]="addressMode() === 'saved' && selectedAddress() === a.id">
+                    <input type="radio" name="addr" [checked]="addressMode() === 'saved' && selectedAddress() === a.id" (change)="addressMode.set('saved'); selectedAddress.set(a.id!)" />
+                    <span><strong>{{ a.label || a.full_name }}</strong><br /><span class="muted small">{{ a.line1 }}, {{ a.city }} {{ a.postal_code }} · {{ a.phone }}</span></span>
+                  </label>
+                }
+                <label class="radio-card" [class.active]="addressMode() === 'new'">
+                  <input type="radio" name="addr" [checked]="addressMode() === 'new'" (change)="addressMode.set('new')" />
+                  <span><strong>{{ 'checkout.new_address' | t }}</strong></span>
+                </label>
+              </div>
+            }
+            @if (addressMode() === 'new' || !addresses().length) {
+              <div class="form-grid">
+                <div class="field full"><label for="a1">{{ 'checkout.address' | t }} *</label><input id="a1" class="input" formControlName="address_line1" autocomplete="address-line1" /></div>
+                <div class="field full"><label for="a2">{{ 'checkout.address2' | t }}</label><input id="a2" class="input" formControlName="address_line2" autocomplete="address-line2" /></div>
+                <div class="field"><label for="ci">{{ 'checkout.city' | t }} *</label><input id="ci" class="input" formControlName="city" autocomplete="address-level2" /></div>
+                <div class="field"><label for="gv">{{ 'checkout.governorate' | t }}</label><input id="gv" class="input" formControlName="governorate" /></div>
+                <div class="field"><label for="pc">{{ 'checkout.postal' | t }}</label><input id="pc" class="input" formControlName="postal_code" autocomplete="postal-code" /></div>
+                @if (auth.isLoggedIn()) { <label class="check full"><input type="checkbox" formControlName="save_address" /> {{ 'checkout.save_address' | t }}</label> }
+              </div>
+            }
+            <div class="field" style="margin-top:18px">
+              <span class="label">{{ 'checkout.shipping_method' | t }}</span>
+              <div class="methods">
+                @for (m of methods(); track m.id) {
+                  <label class="radio-card" [class.active]="form.value.shipping_method_id === m.id">
+                    <input type="radio" name="ship" [checked]="form.value.shipping_method_id === m.id" (change)="selectShipping(m.id)" />
+                    <span class="spacer"><strong>{{ m.name }}</strong>@if (m.description) { <br /><span class="muted small">{{ m.description }}</span> }
+                      @if (m.estimated_days_min) { <br /><span class="muted small">{{ m.estimated_days_min }}–{{ m.estimated_days_max }} j</span> }</span>
+                    <strong>@if (m.fee === 0) { {{ 'checkout.free' | t }} } @else { {{ m.fee | money }} }</strong>
+                  </label>
+                }
+              </div>
+            </div>
+            <div class="field" style="margin-top:16px"><label for="nt">{{ 'checkout.notes' | t }}</label><textarea id="nt" class="textarea" formControlName="notes" rows="3"></textarea></div>
+          </section>
+
+          <section class="card card-pad">
+            <h2><span class="step">3</span>{{ 'checkout.payment' | t }}</h2>
+            <label class="radio-card active"><input type="radio" checked /> <span><strong>{{ 'checkout.cod' | t }}</strong><br /><span class="muted small">{{ 'checkout.cod_desc' | t }}</span></span></label>
+          </section>
+        </div>
+
+        <aside class="card card-pad summary">
+          <h3>{{ 'checkout.summary' | t }}</h3>
+          <div>
+            @for (l of c.items; track l.id) {
+              <div class="mini"><span>{{ l.quantity }} × {{ l.product_name }}</span><span class="price">{{ l.line_total | money }}</span></div>
+            }
+          </div>
+          <app-cart-totals [totals]="c.totals" />
+          @if (error()) { <div class="alert alert-error small">{{ error() }}</div> }
+          <button class="btn btn-lg btn-block" type="submit" [disabled]="submitting() || !c.valid">
+            <app-icon [name]="'check'" /> {{ 'checkout.place_order' | t }}
+          </button>
+        </aside>
+      </form>
+    }
+  } @else { <div class="spinner"></div> }
+</div>

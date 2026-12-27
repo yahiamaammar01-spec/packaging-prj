@@ -1,0 +1,171 @@
+<div class="container">
+  @if (notFound()) {
+    <div class="section center">
+      <h1>{{ 'product.not_found' | t }}</h1>
+      <a class="btn" routerLink="/catalogue">{{ 'nav.catalog' | t }}</a>
+    </div>
+  } @else if (product(); as p) {
+    <nav class="breadcrumb crumbs">
+      <a routerLink="/">{{ 'nav.home' | t }}</a> /
+      <a routerLink="/catalogue">{{ 'nav.catalog' | t }}</a> /
+      @if (p.category) { <a [routerLink]="['/categorie', p.category.slug]">{{ p.category.name }}</a> / }
+      <span>{{ p.name }}</span>
+    </nav>
+
+    <div class="pdp">
+      <!-- gallery -->
+      <div class="gallery">
+        <div class="main-img">
+          @if (p.images.length) {
+            <img [src]="p.images[activeImage()].url" [alt]="p.images[activeImage()].alt_text || p.name" />
+            <span class="counter">{{ activeImage() + 1 }} / {{ p.images.length }}</span>
+          } @else {
+            <div class="ph"><app-icon [name]="'box'" [size]="96" /></div>
+          }
+          <div class="badges">
+            @if (onSale()) { <span class="badge b-copper">{{ 'product.badge.promo' | t }}</span> }
+            @if (p.is_new) { <span class="badge b-green">{{ 'product.badge.new' | t }}</span> }
+            @if (p.is_best_seller) { <span class="badge b-dark">{{ 'product.badge.best' | t }}</span> }
+          </div>
+        </div>
+        @if (p.images.length > 1) {
+          <div class="thumbs">
+            @for (img of p.images; track img.id; let i = $index) {
+              <button [class.active]="i === activeImage()" (click)="activeImage.set(i)" [attr.aria-label]="img.alt_text || p.name">
+                <img [src]="img.url" alt="" loading="lazy" />
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- buy box -->
+      <div class="info">
+        @if (p.category) { <a class="cat" [routerLink]="['/categorie', p.category.slug]">{{ p.category.name }}</a> }
+        <h1>{{ p.name }}</h1>
+        <div class="meta muted small">{{ 'product.sku' | t }} {{ p.sku }}</div>
+        @if (p.short_description) { <p class="short">{{ p.short_description }}</p> }
+
+        <div class="buybox card">
+          @if (p.retail_price === null && !p.variants.length) {
+            <p class="price-big">{{ 'product.price_on_request' | t }}</p>
+            <a class="btn btn-block btn-lg" routerLink="/devis" [queryParams]="{ produit: p.name }">{{ 'product.request_quote' | t }}</a>
+          } @else {
+            <div class="price-line">
+              @if (quote(); as q) {
+                <span class="price-big">{{ q.unit_price | money }}</span>
+                <span class="muted">{{ 'product.per' | t: { unit: p.base_unit_label } }}</span>
+                @if (q.unit_price < q.reference_unit_price) { <span class="price-old">{{ q.reference_unit_price | money }}</span> }
+                @if (q.pricing_source === 'wholesale' || q.pricing_source === 'negotiated') { <span class="badge b-green">{{ 'product.your_price' | t }}</span> }
+              } @else {
+                <span class="price-big">{{ (p.discount_price ?? p.retail_price) | money }}</span>
+                <span class="muted">{{ 'product.per' | t: { unit: p.base_unit_label } }}</span>
+              }
+            </div>
+
+            <div class="moq-note"><app-icon [name]="'layers'" [size]="16" /> {{ 'product.min_order' | t: { n: p.moq, unit: p.base_unit_label } }}</div>
+
+            @if (p.variants.length) {
+              <div class="field">
+                <label for="variant">{{ 'product.option' | t }}</label>
+                <select id="variant" class="select" [ngModel]="variantId()" (ngModelChange)="variantId.set($event)">
+                  <option [ngValue]="null" disabled>{{ 'product.choose' | t }}</option>
+                  @for (v of p.variants; track v.id) { <option [ngValue]="v.id">{{ v.name }}</option> }
+                </select>
+              </div>
+            }
+            @if (p.units.length > 1) {
+              <div class="field">
+                <span class="label">{{ 'product.unit' | t }}</span>
+                <div class="units">
+                  @for (u of p.units; track u.id) {
+                    <button type="button" class="unit" [class.active]="unitId() === u.id" (click)="onUnitChange(u.id!)">
+                      <strong>{{ u.label }}</strong>@if (u.units_per > 1) { <span class="muted small">{{ u.units_per }} {{ p.base_unit_label }}</span> }
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="qty-row">
+              <div class="field">
+                <span class="label">{{ 'product.quantity' | t }}</span>
+                <app-qty-stepper [(value)]="quantity" [min]="minQty()" />
+              </div>
+              @if (unitsPer() > 1) { <span class="muted small eq">{{ 'product.units_eq' | t: { n: baseQty(), unit: p.base_unit_label } }}</span> }
+            </div>
+
+            @if (quote(); as q) {
+              <div class="total-line">
+                <span>{{ 'product.total' | t }}</span>
+                <span class="price total">{{ q.line_total | money }}</span>
+              </div>
+              @if (q.savings > 0) { <div class="savings"><app-icon [name]="'tag'" [size]="16" /> {{ 'product.savings' | t: { amount: (q.savings | money) } }} (-{{ q.savings_percent }}%)</div> }
+              @if (q.next_tier) {
+                <div class="next-tier">{{ 'product.next_tier' | t: { n: q.next_tier.missing_base_units, unit: p.base_unit_label, price: (q.next_tier.unit_price | money) } }}</div>
+              }
+              @if (q.message) { <div class="alert alert-warning small">{{ q.message }}</div> }
+            }
+
+            <button class="btn btn-lg btn-block" (click)="addToCart()" [disabled]="adding() || (p.variants.length > 0 && !variantId()) || (quote() !== null && !!quote()!.message)">
+              <app-icon [name]="'cart'" /> {{ 'product.add' | t }}
+            </button>
+            @if (!auth.isApprovedBusiness() && p.pricing_tiers.length) { <p class="hint small muted">{{ 'product.wholesale_hint' | t }}</p> }
+          }
+        </div>
+
+        @if (p.pricing_tiers.length) {
+          <div class="card tiers-card">
+            <h3>{{ 'product.tiers.title' | t }}</h3>
+            <app-tier-table [tiers]="p.pricing_tiers" [baseQuantity]="baseQty()" [unit]="p.base_unit_label" [reference]="p.retail_price" />
+          </div>
+        }
+
+        <div class="reassure">
+          <div><app-icon [name]="'cash'" /> {{ 'checkout.cod' | t }}</div>
+          <div><app-icon [name]="'truck'" /> {{ 'cart.shipping' | t }} — {{ 'cart.computed_at_checkout' | t }}</div>
+          @if (p.is_customizable) { <a routerLink="/devis" [queryParams]="{ produit: p.name }"><app-icon [name]="'brush'" /> {{ 'product.request_quote' | t }}</a> }
+        </div>
+      </div>
+    </div>
+
+    <div class="details grid grid-2">
+      @if (p.description) {
+        <section class="card card-pad">
+          <h2>{{ 'product.description' | t }}</h2>
+          <p class="desc">{{ p.description }}</p>
+        </section>
+      }
+      @if (specs().length) {
+        <section class="card card-pad">
+          <h2>{{ 'product.specs' | t }}</h2>
+          <dl class="specs">
+            @for (s of specs(); track s.k) { <dt>{{ s.k }}</dt><dd>{{ s.v }}</dd> }
+          </dl>
+        </section>
+      }
+    </div>
+
+    @if (related().length) {
+      <section class="section-sm">
+        <h2>{{ 'product.related' | t }}</h2>
+        <div class="products-grid">@for (r of related(); track r.id) { <app-product-card [product]="r" /> }</div>
+      </section>
+    }
+
+    @if (addedOpen()) {
+      <div class="modal-backdrop" (click)="addedOpen.set(false)">
+        <div class="modal card card-pad" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+          <div class="row"><app-icon [name]="'check'" [size]="26" class="ok" /><h3 style="margin:0">{{ 'cart.added_title' | t }}</h3></div>
+          <p class="muted">{{ quantity() }} × {{ unit()?.label ?? p.base_unit_label }} — {{ p.name }}</p>
+          <div class="row">
+            <button class="btn btn-light" (click)="addedOpen.set(false)">{{ 'cart.continue' | t }}</button>
+            <button class="btn" (click)="goCart()">{{ 'cart.view' | t }}</button>
+          </div>
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="pdp"><div class="skeleton" style="aspect-ratio:1"></div><div class="skeleton" style="height:420px"></div></div>
+  }
+</div>
