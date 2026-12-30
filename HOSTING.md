@@ -21,6 +21,10 @@ The tunnel gives your local site a public HTTPS address. Nothing is uploaded: vi
 > then opens the tunnel (steps 2–4 below in one command). If Cloudflare answers **HTTP 530** for every new link, it is refusing
 > new quick tunnels for a while: try again a few hours later.
 
+> **If Cloudflare fails, use serveo (no account, nothing to install):** with the demo site running on port 4300, run
+> `ssh -R 80:localhost:4300 serveo.net` and send the `https://….serveousercontent.com` link it prints. Visitors first see a
+> Serveo notice page and click *Continue to Site*. The link contains your public IP address and changes each time.
+
 ### 1. Install `cloudflared` (once)
 
 ```powershell
