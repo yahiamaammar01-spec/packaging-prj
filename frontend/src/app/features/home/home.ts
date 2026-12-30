@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { TranslatePipe } from '../../core/i18n/i18n';
+import { ProductListItem } from '../../core/models/api.models';
 import { Shop } from '../../core/services/shop';
 import { Icon } from '../../shared/components/icon';
 import { ProductCard } from '../../shared/components/product-card';
+
+const HOME_PRODUCTS = 8;
 
 @Component({
   selector: 'app-home',
@@ -20,10 +23,23 @@ export class Home {
   private router = inject(Router);
   q = '';
 
-  readonly categories = toSignal(this.shop.categories(), { initialValue: [] });
-  readonly featured = toSignal(this.shop.products({ featured: true, page_size: 8 }).pipe(map((p) => p.items)), { initialValue: null });
-  readonly bestSellers = toSignal(this.shop.products({ best_seller: true, page_size: 4 }).pipe(map((p) => p.items)), { initialValue: null });
-  readonly newest = toSignal(this.shop.products({ new: true, page_size: 4, sort: '-created_at' }).pipe(map((p) => p.items)), { initialValue: null });
+  /** Featured products first, completed with the latest other active products (max 8, no duplicates). */
+  private readonly catalogue = toSignal(
+    forkJoin({
+      featured: this.shop.products({ featured: true, page_size: HOME_PRODUCTS }),
+      latest: this.shop.products({ page_size: HOME_PRODUCTS, sort: '-created_at' }),
+    }).pipe(
+      map(({ featured, latest }) => {
+        const seen = new Set(featured.items.map((p) => p.id));
+        const items = [...featured.items, ...latest.items.filter((p) => !seen.has(p.id))].slice(0, HOME_PRODUCTS);
+        return { items, hasFeatured: featured.items.length > 0 };
+      }),
+      catchError(() => of({ items: [] as ProductListItem[], hasFeatured: false })),
+    ),
+    { initialValue: null },
+  );
+  readonly products = computed(() => this.catalogue()?.items ?? null);
+  readonly hasFeatured = computed(() => this.catalogue()?.hasFeatured ?? false);
 
   readonly advantages = [
     { icon: 'tag', t: 'home.adv.1.t', d: 'home.adv.1.d' },

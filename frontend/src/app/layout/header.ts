@@ -115,7 +115,7 @@ export class Header {
   readonly i18n = inject(I18n);
   private router = inject(Router);
   readonly langs = LANGS;
-  readonly categories = toSignal(this.shop.categories(), { initialValue: [] });
+  readonly categories = toSignal(this.shop.categoriesWithProducts(), { initialValue: [] });
   readonly menuOpen = signal(false);
   q = '';
 

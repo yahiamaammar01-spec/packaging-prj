@@ -39,41 +39,24 @@
   </div>
 </section>
 
-<!-- CATEGORIES -->
-<section class="section">
-  <div class="container">
-    <div class="section-head">
-      <div><span class="kicker">{{ 'nav.categories' | t }}</span><h2>{{ 'home.categories' | t }}</h2></div>
-      <a routerLink="/catalogue" class="btn btn-ghost">{{ 'home.see_all' | t }} <app-icon [name]="'arrow'" [size]="16" /></a>
-    </div>
-    <div class="cats">
-      @for (c of categories(); track c.id) {
-        <a class="cat" [routerLink]="['/categorie', c.slug]">
-          <span class="cat-icon"><app-icon [name]="c.icon || 'box'" [size]="28" /></span>
-          <strong>{{ c.name }}</strong>
-          <span class="muted small">{{ c.product_count }} {{ c.product_count > 1 ? 'produits' : 'produit' }}</span>
-        </a>
+<!-- PRODUCTS: featured first, then the other active products (always reflects the current catalogue) -->
+@if (products() === null || products()!.length) {
+  <section class="section band">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="kicker">{{ 'nav.catalog' | t }}</span><h2>{{ (hasFeatured() ? 'home.featured' : 'home.our_products') | t }}</h2></div>
+        <a routerLink="/catalogue" class="btn btn-ghost">{{ 'home.see_all' | t }} <app-icon [name]="'arrow'" [size]="16" /></a>
+      </div>
+      @if (products(); as items) {
+        <div class="products-grid">
+          @for (p of items; track p.id) { <app-product-card [product]="p" /> }
+        </div>
+      } @else {
+        <div class="products-grid">@for (i of [1,2,3,4]; track i) { <div class="skeleton sk-card"></div> }</div>
       }
     </div>
-  </div>
-</section>
-
-<!-- FEATURED -->
-<section class="section band">
-  <div class="container">
-    <div class="section-head">
-      <h2>{{ 'home.featured' | t }}</h2>
-      <a routerLink="/catalogue" class="btn btn-ghost">{{ 'home.see_all' | t }} <app-icon [name]="'arrow'" [size]="16" /></a>
-    </div>
-    @if (featured(); as items) {
-      <div class="products-grid">
-        @for (p of items; track p.id) { <app-product-card [product]="p" /> }
-      </div>
-    } @else {
-      <div class="products-grid">@for (i of [1,2,3,4]; track i) { <div class="skeleton" style="height: 340px"></div> }</div>
-    }
-  </div>
-</section>
+  </section>
+}
 
 <!-- PROMO BANNER -->
 <section class="section-sm">
@@ -88,24 +71,6 @@
         <div><span>500+</span><b>■■■■</b></div>
         <div><span>1000+</span><b>■■■</b></div>
         <div><span>5000+</span><b>■■</b></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- BEST SELLERS + NEW -->
-<section class="section">
-  <div class="container duo">
-    <div>
-      <div class="section-head"><h2>{{ 'home.best_sellers' | t }}</h2></div>
-      <div class="mini-grid">
-        @for (p of bestSellers() ?? []; track p.id) { <app-product-card [product]="p" /> }
-      </div>
-    </div>
-    <div>
-      <div class="section-head"><h2>{{ 'home.new' | t }}</h2></div>
-      <div class="mini-grid">
-        @for (p of newest() ?? []; track p.id) { <app-product-card [product]="p" /> }
       </div>
     </div>
   </div>

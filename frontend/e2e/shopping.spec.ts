@@ -12,6 +12,31 @@ test.describe('Storefront', () => {
     await expect(page.locator('app-product-card').first()).toBeVisible();
   });
 
+  test('home shows real products as 3rd section and the menu lists only categories that have products', async ({ page }) => {
+    await page.goto('/');
+    const third = page.locator('app-home > section').nth(2);
+    await expect(third).toHaveClass(/band/);
+    await expect(third.locator('app-product-card').first()).toBeVisible();
+    // The old categories grid and best-sellers/new blocks are gone
+    await expect(page.getByRole('heading', { name: 'Nos catégories' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Meilleures ventes' })).toHaveCount(0);
+
+    const nav = page.locator('app-header nav.nav');
+    await expect(nav.getByRole('link', { name: 'Film étirable' })).toBeVisible();
+    // Seeded category without any product must not appear in the menu
+    await expect(nav.getByRole('link', { name: 'Sacs en plastique' })).toHaveCount(0);
+  });
+
+  test('home page has no horizontal overflow on a phone', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(page.locator('app-home app-product-card').first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test('search finds a product by name', async ({ page }) => {
     await page.goto('/');
     const search = page.getByRole('banner').getByPlaceholder('Rechercher un produit, une référence…');

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, shareReplay } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 import {
   Address,
   BusinessProfile,
@@ -51,6 +51,11 @@ export class Shop {
   categories(): Observable<Category[]> {
     this.categories$ ??= this.api.get<Category[]>('/categories').pipe(shareReplay(1));
     return this.categories$;
+  }
+
+  /** Top-level categories that currently have at least one active product (menu, footer). */
+  categoriesWithProducts(): Observable<Category[]> {
+    return this.categories().pipe(map((cats) => cats.filter((c) => c.product_count > 0)));
   }
   category(slug: string) { return this.api.get<Category>(`/categories/${slug}`); }
   products(q: CatalogQuery) { return this.api.get<Page<ProductListItem>>('/products', q as Record<string, never>); }

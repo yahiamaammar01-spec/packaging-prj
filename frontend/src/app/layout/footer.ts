@@ -67,6 +67,6 @@ import { Icon } from '../shared/components/icon';
 })
 export class Footer {
   readonly shop = inject(Shop);
-  readonly categories = toSignal(this.shop.categories(), { initialValue: [] });
+  readonly categories = toSignal(this.shop.categoriesWithProducts(), { initialValue: [] });
   readonly year = new Date().getFullYear();
 }
