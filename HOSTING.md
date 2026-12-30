@@ -2,7 +2,7 @@
 
 Two free options:
 
-| | A. Cloudflare Quick Tunnel (quick test from your PC) | B. Render, one free service (**recommended**) |
+| | A. Cloudflare Quick Tunnel (quick test from your PC) | B. Render, one free service (**recommended**, needs GitHub) |
 |---|---|---|
 | Cost | Free, **no account**, no domain | Free, no card (GitHub + Render accounts) |
 | Setup time | ~5 minutes | ~20 minutes, step by step in **DEPLOY-RENDER.md** |
@@ -16,6 +16,10 @@ Two free options:
 ## A. Cloudflare Quick Tunnel (from your PC)
 
 The tunnel gives your local site a public HTTPS address. Nothing is uploaded: visitors reach your PC through Cloudflare.
+
+> **Shortcut:** `powershell -ExecutionPolicy Bypass -File deploy\demo-link.ps1` starts the API and the demo site if needed,
+> then opens the tunnel (steps 2–4 below in one command). If Cloudflare answers **HTTP 530** for every new link, it is refusing
+> new quick tunnels for a while: try again a few hours later.
 
 ### 1. Install `cloudflared` (once)
 
@@ -72,7 +76,7 @@ Press `Ctrl+C` in the three terminals. The link stops working immediately.
 
 ---
 
-## C. Hugging Face Spaces — no GitHub (recommended)
+## C. Hugging Face Spaces — NOT free any more (Docker Spaces need PRO since 2026)
 
 Follow **DEPLOY-HUGGINGFACE.md**: one command uploads the site, Hugging Face builds and hosts it for free with a fixed `*.hf.space` link (your PC can be off). The uploaded code is public.
 

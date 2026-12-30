@@ -1,3 +1,6 @@
+> **No longer free (checked 2026-12-30):** Hugging Face now requires a paid PRO subscription for Docker Spaces
+> (error 402 "Payment Required"). Use Render (DEPLOY-RENDER.md) for a free online demo.
+
 # Free permanent demo link — Hugging Face Spaces (no GitHub, no credit card)
 
 Result: a fixed link like **https://YOUR-NAME-ecofilm-demo.hf.space** that works even when your PC is off.
