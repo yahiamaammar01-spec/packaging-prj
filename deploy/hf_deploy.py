@@ -104,9 +104,17 @@ def main() -> None:
             sys.exit("Missing library. Run:  backend\\.venv\\Scripts\\python.exe -m pip install huggingface_hub")
 
         print("\nCreate a token at https://huggingface.co/settings/tokens  (type: Write).")
-        token = os.environ.get("HF_TOKEN") or getpass.getpass("Paste your Hugging Face token (input hidden): ").strip()
+        token = os.environ.get("HF_TOKEN") or getpass.getpass("Paste your Hugging Face token (input hidden, then Enter): ")
+        token = token.strip().strip('"').strip("'")
+        if not token.startswith("hf_"):
+            sys.exit(f"The token was not pasted correctly (got {len(token)} characters, it must start with hf_).\n"
+                     "In the hidden prompt, paste with a RIGHT-CLICK (Ctrl+V may not work), then press Enter.")
         api = HfApi(token=token)
-        user = api.whoami()["name"]
+        try:
+            user = api.whoami()["name"]
+        except Exception:
+            sys.exit("Hugging Face refused this token (deleted, expired or mistyped).\n"
+                     "Create a new one at https://huggingface.co/settings/tokens with type 'Write', then run this again.")
         repo_id = f"{user}/{args.space}"
         print(f"Signed in as {user}. Space: {repo_id}")
 
