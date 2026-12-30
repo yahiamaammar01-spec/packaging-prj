@@ -2,10 +2,10 @@
 
 Two free options:
 
-| | A. Cloudflare Quick Tunnel (recommended for a demo) | B. Free cloud hosting (Render + Neon) |
+| | A. Cloudflare Quick Tunnel (quick test from your PC) | B. Render, one free service (**recommended**) |
 |---|---|---|
-| Cost | Free, **no account**, no domain | Free tiers (account + GitHub needed) |
-| Setup time | ~5 minutes | ~1 hour |
+| Cost | Free, **no account**, no domain | Free, no card (GitHub + Render accounts) |
+| Setup time | ~5 minutes | ~20 minutes, step by step in **DEPLOY-RENDER.md** |
 | Link | `https://random-words.trycloudflare.com` (HTTPS) | `https://your-app.onrender.com` |
 | Your PC | must stay **on** with the servers running | can be off |
 | Link changes | every time you restart the tunnel | stays the same |
@@ -72,36 +72,11 @@ Press `Ctrl+C` in the three terminals. The link stops working immediately.
 
 ---
 
-## B. Free cloud hosting (site stays online when your PC is off)
+## B. Render — one free service (recommended)
 
-Free tiers change often — check the current limits on each website before choosing.
+Follow **DEPLOY-RENDER.md**. The whole shop (website + API + demo database) runs as a single free service built from `Dockerfile.demo` and `render.yaml`. Fixed link, works when your PC is off; sleeps after 15 min idle and the demo data resets on restart.
 
-| Piece | Service | Free tier notes |
-|---|---|---|
-| Code | GitHub (private repo) | required by Render |
-| Database | **Neon** (neon.tech) — PostgreSQL | free project, no expiry; sleeps when idle |
-| Backend | **Render** Web Service, Docker, root `backend/` | free instance **sleeps after ~15 min idle** (first visit then takes ~1 min); disk is not persistent → uploaded images are lost on restart |
-| Frontend | **Render** Static Site, root `frontend/` | free |
-
-### Steps (overview)
-
-1. Push the project to a **private** GitHub repository (the `.gitignore` already excludes `.env`, databases and uploads).
-2. **Neon**: create a project and copy the connection string; change the start to
-   `postgresql+psycopg://` (keep `?sslmode=require`).
-3. **Render → New Web Service** → the repo, root directory `backend`, runtime Docker. Environment variables:
-   `DATABASE_URL` (Neon), `JWT_SECRET` (new long random value), `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`
-   (a new password, not your local one), `SEED_DEMO_PRODUCTS=true`, `CORS_ORIGINS=https://<frontend>.onrender.com`.
-   The container runs the migrations and the seed automatically on start.
-4. **Render → New Static Site** → the repo, root `frontend`,
-   build command `npm ci && npx ng build`, publish directory `dist/frontend/browser`.
-   Add rewrite rules: `/api/*` → `https://<backend>.onrender.com/api/*`, `/media/*` → `https://<backend>.onrender.com/media/*`,
-   and `/*` → `/index.html` (for the Angular routes).
-5. Open `https://<frontend>.onrender.com` and send that link.
-
-Render's Linux build machines don't have the Windows Smart App Control problem, so `NAPI_RS_FORCE_WASI` is not needed there.
-
-Other free options: **Oracle Cloud "Always Free"** VM (run `docker compose up -d` on it; needs a card for identity check),
-**Koyeb** (one free service), **Hugging Face Spaces** (Docker, public by default).
+For real production later: `docker-compose.yml` (PostgreSQL + nginx) on a VPS, e.g. Oracle Cloud *Always Free* VM.
 
 ---
 
