@@ -72,7 +72,13 @@ Press `Ctrl+C` in the three terminals. The link stops working immediately.
 
 ---
 
-## B. Render — one free service (recommended)
+## C. Hugging Face Spaces — no GitHub (recommended)
+
+Follow **DEPLOY-HUGGINGFACE.md**: one command uploads the site, Hugging Face builds and hosts it for free with a fixed `*.hf.space` link (your PC can be off). The uploaded code is public.
+
+---
+
+## B. Render — one free service (needs GitHub)
 
 Follow **DEPLOY-RENDER.md**. The whole shop (website + API + demo database) runs as a single free service built from `Dockerfile.demo` and `render.yaml`. Fixed link, works when your PC is off; sleeps after 15 min idle and the demo data resets on restart.
 
