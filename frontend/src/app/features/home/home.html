@@ -1,0 +1,177 @@
+<!-- HERO -->
+<section class="hero">
+  <div class="container hero-in">
+    <div class="hero-copy">
+      <span class="kicker">{{ 'home.hero.kicker' | t }}</span>
+      <h1>{{ 'home.hero.title' | t }}</h1>
+      <p class="lead">{{ 'home.hero.subtitle' | t }}</p>
+      <form class="hero-search" (ngSubmit)="search()" role="search">
+        <app-icon [name]="'search'" />
+        <input name="q" [(ngModel)]="q" [placeholder]="'nav.search_placeholder' | t" />
+        <button class="btn" type="submit">{{ 'track.submit' | t }}</button>
+      </form>
+      <div class="row">
+        <a class="btn btn-lg" routerLink="/catalogue">{{ 'home.hero.cta_catalog' | t }}</a>
+        <a class="btn btn-lg btn-light" routerLink="/devis">{{ 'home.hero.cta_quote' | t }}</a>
+      </div>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="disc"></div>
+      <img src="brand/logo-mark.png" alt="" class="rolls" />
+      <div class="chip c1"><app-icon [name]="'tag'" [size]="18" /> {{ 'home.adv.1.t' | t }}</div>
+      <div class="chip c2"><app-icon [name]="'layers'" [size]="18" /> {{ 'home.adv.2.t' | t }}</div>
+      <div class="chip c3"><app-icon [name]="'brush'" [size]="18" /> {{ 'home.adv.3.t' | t }}</div>
+    </div>
+  </div>
+</section>
+
+<!-- INTRO + ADVANTAGES -->
+<section class="section-sm">
+  <div class="container">
+    <div class="adv">
+      @for (a of advantages; track a.t) {
+        <div class="adv-item">
+          <span class="adv-icon"><app-icon [name]="a.icon" [size]="22" /></span>
+          <div><strong>{{ a.t | t }}</strong><p class="muted small">{{ a.d | t }}</p></div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- CATEGORIES -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div><span class="kicker">{{ 'nav.categories' | t }}</span><h2>{{ 'home.categories' | t }}</h2></div>
+      <a routerLink="/catalogue" class="btn btn-ghost">{{ 'home.see_all' | t }} <app-icon [name]="'arrow'" [size]="16" /></a>
+    </div>
+    <div class="cats">
+      @for (c of categories(); track c.id) {
+        <a class="cat" [routerLink]="['/categorie', c.slug]">
+          <span class="cat-icon"><app-icon [name]="c.icon || 'box'" [size]="28" /></span>
+          <strong>{{ c.name }}</strong>
+          <span class="muted small">{{ c.product_count }} {{ c.product_count > 1 ? 'produits' : 'produit' }}</span>
+        </a>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- FEATURED -->
+<section class="section band">
+  <div class="container">
+    <div class="section-head">
+      <h2>{{ 'home.featured' | t }}</h2>
+      <a routerLink="/catalogue" class="btn btn-ghost">{{ 'home.see_all' | t }} <app-icon [name]="'arrow'" [size]="16" /></a>
+    </div>
+    @if (featured(); as items) {
+      <div class="products-grid">
+        @for (p of items; track p.id) { <app-product-card [product]="p" /> }
+      </div>
+    } @else {
+      <div class="products-grid">@for (i of [1,2,3,4]; track i) { <div class="skeleton" style="height: 340px"></div> }</div>
+    }
+  </div>
+</section>
+
+<!-- PROMO BANNER -->
+<section class="section-sm">
+  <div class="container">
+    <div class="promo">
+      <div>
+        <h2>{{ 'home.promo.title' | t }}</h2>
+        <p>{{ 'home.promo.text' | t }}</p>
+      </div>
+      <div class="promo-table" aria-hidden="true">
+        <div><span>100+</span><b>■■■■■</b></div>
+        <div><span>500+</span><b>■■■■</b></div>
+        <div><span>1000+</span><b>■■■</b></div>
+        <div><span>5000+</span><b>■■</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BEST SELLERS + NEW -->
+<section class="section">
+  <div class="container duo">
+    <div>
+      <div class="section-head"><h2>{{ 'home.best_sellers' | t }}</h2></div>
+      <div class="mini-grid">
+        @for (p of bestSellers() ?? []; track p.id) { <app-product-card [product]="p" /> }
+      </div>
+    </div>
+    <div>
+      <div class="section-head"><h2>{{ 'home.new' | t }}</h2></div>
+      <div class="mini-grid">
+        @for (p of newest() ?? []; track p.id) { <app-product-card [product]="p" /> }
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHOLESALE + CUSTOM -->
+<section class="section-sm">
+  <div class="container grid grid-2">
+    <div class="feature dark">
+      <app-icon [name]="'layers'" [size]="34" />
+      <h2>{{ 'home.wholesale.title' | t }}</h2>
+      <p>{{ 'home.wholesale.text' | t }}</p>
+      <a class="btn" routerLink="/vente-en-gros">{{ 'home.wholesale.cta' | t }}</a>
+    </div>
+    <div class="feature green">
+      <app-icon [name]="'brush'" [size]="34" />
+      <h2>{{ 'home.custom.title' | t }}</h2>
+      <p>{{ 'home.custom.text' | t }}</p>
+      <a class="btn btn-dark" routerLink="/devis">{{ 'home.custom.cta' | t }}</a>
+    </div>
+  </div>
+</section>
+
+<!-- INTRO -->
+<section class="section">
+  <div class="container intro">
+    <img src="brand/logo-full.png" alt="Eco Film" class="intro-logo" />
+    <div>
+      <h2>{{ 'home.intro.title' | t }}</h2>
+      <p class="muted">{{ shop.settings()?.company_description || ('home.intro.text' | t) }}</p>
+      <a routerLink="/a-propos" class="btn btn-outline">{{ 'nav.about' | t }}</a>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS (only real ones entered by the admin in Settings) -->
+@if (shop.settings()?.testimonials?.length) {
+  <section class="section band">
+    <div class="container">
+      <div class="section-head"><h2>{{ 'home.testimonials' | t }}</h2></div>
+      <div class="grid grid-3">
+        @for (t of shop.settings()!.testimonials; track $index) {
+          <figure class="quote card card-pad">
+            <blockquote>« {{ t.text }} »</blockquote>
+            <figcaption><strong>{{ t.name }}</strong>@if (t.company) { <span class="muted"> — {{ t.company }}</span> }</figcaption>
+          </figure>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- CONTACT CTA -->
+<section class="section-sm">
+  <div class="container">
+    <div class="contact-cta">
+      <div>
+        <h2>{{ 'home.contact.title' | t }}</h2>
+        <p class="muted">{{ 'home.contact.text' | t }}</p>
+      </div>
+      <div class="row">
+        @if (shop.settings()?.contact_phone) {
+          <a class="btn btn-light" [href]="'tel:' + shop.settings()!.contact_phone"><app-icon [name]="'phone'" /> {{ shop.settings()!.contact_phone }}</a>
+        }
+        <a class="btn" routerLink="/contact"><app-icon [name]="'mail'" /> {{ 'nav.contact' | t }}</a>
+      </div>
+    </div>
+  </div>
+</section>

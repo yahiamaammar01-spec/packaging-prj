@@ -1,0 +1,68 @@
+// =====================================================================
+// Eco Film design tokens — derived from branding/logo.png
+//   Brand green  #3D8A4C  rgb(61,138,76)   (logo wordmark & taglines)
+//   Charcoal     #22282F  rgb(34,40,47)    (logo "F" icon outline)
+//   Off-white    #ECEDE7  rgb(236,237,231) (logo background)
+//   Copper       #B9874F  rgb(185,135,79)  (roll cores — warm accent)
+// Change colors here only: every component reads these CSS variables.
+// =====================================================================
+:root {
+  --brand-50: #eef6f0;
+  --brand-100: #d6eadb;
+  --brand-200: #add5b7;
+  --brand-300: #7fbc8e;
+  --brand-500: #4a9a5a;
+  --brand-600: #3d8a4c;
+  --brand-700: #2f6e3c;
+  --brand-800: #245531;
+  --brand-900: #183a21;
+
+  --ink-900: #22282f;
+  --ink-800: #2f363e;
+  --ink-700: #424a54;
+  --ink-500: #69727d;
+  --ink-400: #8d959f;
+  --ink-300: #c6ccd2;
+  --ink-200: #dfe3e6;
+  --ink-100: #eef0f2;
+
+  --paper: #ecede7;
+  --paper-light: #f6f7f3;
+  --white: #ffffff;
+
+  --copper-100: #f6ecdf;
+  --copper-500: #b9874f;
+  --copper-700: #8a5f30;
+
+  --danger-50: #fdeeee;
+  --danger-600: #c0392b;
+  --warning-50: #fff6e5;
+  --warning-600: #b26a00;
+  --info-50: #eaf3fb;
+  --info-600: #2f6fa7;
+
+  --font-display: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-sm: 0 1px 2px rgba(34, 40, 47, 0.06);
+  --shadow: 0 4px 14px rgba(34, 40, 47, 0.08);
+  --shadow-lg: 0 18px 40px rgba(34, 40, 47, 0.12);
+
+  --container: 1240px;
+  --header-h: 72px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[dir='rtl'] {
+  --font-display: 'Cairo', 'Montserrat', system-ui, sans-serif;
+  --font-body: 'Cairo', 'Inter', system-ui, sans-serif;
+}
+
+$bp-sm: 600px;
+$bp-md: 900px;
+$bp-lg: 1200px;

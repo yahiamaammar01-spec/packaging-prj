@@ -1,0 +1,7 @@
+.auth-wrap { display: grid; place-items: center; padding: 56px 20px; }
+.auth { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+.auth.wide { max-width: 680px; }
+.auth h1 { font-size: 1.6rem; margin: 0; }
+.auth img { align-self: flex-start; }
+.types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.biz { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: var(--radius); background: var(--brand-50); }

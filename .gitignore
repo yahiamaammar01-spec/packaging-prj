@@ -1,0 +1,21 @@
+# secrets & local data
+.env
+backend/.env
+*.db
+backend/uploads/
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+# node / angular
+node_modules/
+frontend/dist/
+frontend/.angular/
+test-results/
+playwright-report/
+backend/e2e.db
+backend/e2e-uploads
+frontend/test-results
+frontend/playwright-report
+# local tool settings
+.claude/

@@ -1,0 +1,38 @@
+# Single-container DEMO image: Angular website + FastAPI API + SQLite demo database in one service.
+# Made for free hosting (Render, Koyeb…). The database is created fresh at each start:
+# orders/accounts made by visitors are lost when the service restarts. Not for production —
+# production uses docker-compose.yml (PostgreSQL + nginx).
+
+# ---- 1. build the website ----
+FROM node:24-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npx ng build --configuration production
+
+# ---- 2. API + website ----
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+COPY backend/requirements.txt ./
+RUN pip install -r requirements.txt
+COPY backend/ ./
+COPY --from=web /web/dist/frontend/browser /app/static
+# Scripts written on Windows may have CRLF line endings, which break `sh`.
+RUN sed -i 's/\r$//' /app/demo-start.sh /app/docker-entrypoint.sh \
+ && useradd --create-home appuser && mkdir -p /app/data /app/uploads && chown -R appuser /app
+USER appuser
+
+# Non-secret defaults. Secrets (JWT_SECRET, FIRST_ADMIN_PASSWORD) are set on the hosting service, never here.
+ENV ENVIRONMENT=demo \
+    DATABASE_URL=sqlite:////app/data/demo.db \
+    UPLOAD_DIR=/app/uploads \
+    FRONTEND_DIR=/app/static \
+    SEED_DEMO_PRODUCTS=true \
+    CORS_ORIGINS=http://localhost \
+    PORT=8000
+
+EXPOSE 8000
+# One worker: SQLite + in-memory rate limiter. $PORT is provided by the host (Render sets it).
+CMD ["sh", "/app/demo-start.sh"]

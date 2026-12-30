@@ -1,0 +1,22 @@
+# Render Blueprint — free online DEMO of the whole shop as one service.
+# Render → New → Blueprint → pick this repository. See DEPLOY-RENDER.md.
+services:
+  - type: web
+    name: ecofilm-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.demo
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true        # random secret created by Render
+      - key: FIRST_ADMIN_EMAIL
+        sync: false                # Render asks you for it when you create the Blueprint
+      - key: FIRST_ADMIN_PASSWORD
+        sync: false                # choose a NEW password (not your local one)
+      - key: SEED_DEMO_PRODUCTS
+        value: "true"
+      # Optional: to keep data across restarts, add DATABASE_URL pointing to a free Neon PostgreSQL
+      # (postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require) in the Render dashboard.

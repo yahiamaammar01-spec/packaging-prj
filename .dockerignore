@@ -1,0 +1,14 @@
+# Never send secrets or local data into an image
+**/.env
+**/*.db
+backend/uploads
+backend/e2e-uploads
+backend/.venv
+backend/.pytest_cache
+**/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/.angular
+frontend/test-results
+frontend/playwright-report
+.git
