@@ -6,6 +6,7 @@ from app.dependencies.auth import DB, StaffUser
 from app.models import ProductAttribute
 from app.repositories.base import apply_updates, get_or_404
 from app.schemas.catalog import AttributeIn, AttributeOut, AttributeUpdate
+from app.utils.text import slugify
 
 router = APIRouter(prefix="/attributes", tags=["Product attributes"])
 
@@ -22,9 +23,18 @@ def get_attribute(attribute_id: int, db: DB):
 
 @router.post("", response_model=AttributeOut, status_code=201)
 def create_attribute(data: AttributeIn, db: DB, user: StaffUser):
-    if db.scalar(select(ProductAttribute.id).where(ProductAttribute.code == data.code)):
-        raise Conflict(f"Attribute code '{data.code}' already exists")
-    a = ProductAttribute(**data.model_dump())
+    """Code and name are optional: each is derived from the other, or a neutral 'Attribut N' is used."""
+    values = data.model_dump()
+    explicit = bool(values.get("code"))
+    name = values.get("name") or values.get("code")
+    root = slugify(values.get("code") or name or "attribut", 70).replace("-", "_")
+    code, n = root, 2
+    while db.scalar(select(ProductAttribute.id).where(ProductAttribute.code == code)):
+        if explicit:
+            raise Conflict(f"Attribute code '{code}' already exists", "attribute_code_taken")
+        code, n = f"{root}_{n}", n + 1
+    values.update(code=code, name=name or code.replace("_", " ").capitalize())
+    a = ProductAttribute(**values)
     db.add(a)
     db.commit()
     return a
@@ -34,7 +44,11 @@ def create_attribute(data: AttributeIn, db: DB, user: StaffUser):
 @router.patch("/{attribute_id}", response_model=AttributeOut)
 def update_attribute(attribute_id: int, data: AttributeUpdate, db: DB, user: StaffUser):
     a = get_or_404(db, ProductAttribute, attribute_id, "Attribute")
-    apply_updates(a, data.model_dump(exclude_unset=True))
+    payload = data.model_dump(exclude_unset=True)
+    for keep in ("name", "data_type", "is_filterable", "sort_order"):  # blank keeps the current value
+        if keep in payload and payload[keep] is None:
+            payload.pop(keep)
+    apply_updates(a, payload)
     db.commit()
     return a
 

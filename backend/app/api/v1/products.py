@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, File, Query, Request, UploadFile
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, Conflict, NotFound
@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.models.enums import MovementReason, ProductStatus
 from app.repositories.base import apply_sort, apply_updates, get_or_404, paginate, unique_slug
+from app.utils.text import slugify
 from app.schemas.catalog import (
     AttributeValueIn,
     AttributeValueOut,
@@ -204,6 +205,13 @@ def _validate_categories(db, category_id, subcategory_id):
             get_or_404(db, ProductCategory, cid, "Category")
 
 
+NAME_TODO = "Nom à compléter"
+NOT_NULL_FIELDS = (
+    "name", "sku", "moq", "order_step", "status", "base_unit_label", "dimension_unit", "thickness_unit", "weight_unit",
+    "track_stock", "allow_backorder", "is_featured", "is_best_seller", "is_new", "is_customizable", "needs_review",
+)
+
+
 def _check_sku(db, sku: str, exclude_id: int | None = None):
     stmt = select(Product.id).where(Product.sku == sku)
     if exclude_id:
@@ -212,21 +220,67 @@ def _check_sku(db, sku: str, exclude_id: int | None = None):
         raise Conflict(f"SKU '{sku}' is already used", "sku_taken")
 
 
+def _auto_code(db, model, column, prefix: str) -> str:
+    """Next free reference like PRD-000012 (used when the admin leaves the SKU empty)."""
+    n = (db.scalar(select(func.max(model.id))) or 0) + 1
+    while True:
+        code = f"{prefix}-{n:06d}"
+        if not db.scalar(select(model.id).where(column == code)):
+            return code
+        n += 1
+
+
+def _sku_used(db, sku: str) -> bool:
+    return bool(db.scalar(select(ProductVariant.id).where(ProductVariant.sku == sku)) or db.scalar(select(Product.id).where(Product.sku == sku)))
+
+
+def _unit_values(u) -> dict:
+    d = u.model_dump()
+    label = d.get("label") or d.get("code") or "Unité"
+    d["label"] = label
+    d["code"] = slugify(d.get("code") or label, 30).replace("-", "_")
+    return d
+
+
+def _variant_values(db, v, product_sku: str, taken: set[str]) -> dict:
+    d = v.model_dump(mode="python")
+    if not d.get("sku"):
+        n = 1
+        while f"{product_sku}-V{n}" in taken or _sku_used(db, f"{product_sku}-V{n}"):
+            n += 1
+        d["sku"] = f"{product_sku}-V{n}"
+    elif d["sku"] in taken or _sku_used(db, d["sku"]):
+        raise Conflict(f"SKU '{d['sku']}' is already used", "sku_taken")
+    d["name"] = d.get("name") or d["sku"]
+    taken.add(d["sku"])
+    return d
+
+
 @router.post("/products", response_model=ProductAdminDetailOut, status_code=201, tags=["Admin · Products"])
 def create_product(data: ProductCreate, db: DB, user: StaffUser, request: Request):
-    _check_sku(db, data.sku)
+    """Nothing is mandatory: an empty SKU gets a generated reference, an empty name a neutral placeholder
+    (flagged 'to review'), and a product without price shows 'price on request' and cannot be bought."""
+    sku = data.sku or _auto_code(db, Product, Product.sku, "PRD")
+    _check_sku(db, sku)
     _validate_categories(db, data.category_id, data.subcategory_id)
-    if data.status == ProductStatus.active and data.retail_price is None:
-        raise AppError("An active product needs a retail price (or keep it as draft)", "price_required", 422)
-    base = data.model_dump(exclude={"pricing_tiers", "units", "variants", "attributes", "slug", "stock_quantity"})
-    p = Product(**base, stock_quantity=0)
-    p.slug = data.slug or unique_slug(db, Product, f"{data.name}")
+    base = data.model_dump(exclude={"pricing_tiers", "units", "variants", "attributes", "slug", "stock_quantity", "sku", "name"})
+    p = Product(**base, sku=sku, name=data.name or f"Produit {sku}", stock_quantity=0)
+    if not data.name:
+        p.needs_review = True
+        p.review_notes = p.review_notes or NAME_TODO
+    p.slug = unique_slug(db, Product, data.slug or data.name or sku)
     for t in data.pricing_tiers or []:
         p.pricing_tiers.append(PricingTier(**t.model_dump()))
+    codes: set[str] = set()
     for u in data.units or []:
-        p.units.append(ProductUnit(**u.model_dump()))
+        values = _unit_values(u)
+        if values["code"] in codes:
+            raise Conflict(f"Unit '{values['code']}' is listed twice", "unit_duplicate")
+        codes.add(values["code"])
+        p.units.append(ProductUnit(**values))
+    taken: set[str] = set()
     for v in data.variants or []:
-        p.variants.append(ProductVariant(**v.model_dump(mode="python")))
+        p.variants.append(ProductVariant(**_variant_values(db, v, sku, taken)))
     db.add(p)
     db.flush()
     for a in data.attributes or []:
@@ -250,13 +304,16 @@ def _update_product(db, product_id: int, payload: dict, user, request) -> Produc
         payload["slug"] = unique_slug(db, Product, payload["slug"], exclude_id=p.id)
     else:
         payload.pop("slug", None)
-    for required in ("name", "sku", "moq", "order_step", "status"):
+    # A blank value never erases what a product must always have: the current value is kept.
+    for required in NOT_NULL_FIELDS:
         if required in payload and payload[required] is None:
             payload.pop(required)
+    # The only open point was the missing name, and a real name is now given: clear the "to review" flag.
+    named = payload.get("name") and payload["name"] != f"Produit {p.sku}"
+    if named and p.review_notes == NAME_TODO and payload.get("review_notes", NAME_TODO) == NAME_TODO:
+        payload["needs_review"] = False
+        payload["review_notes"] = None
     new_status = payload.get("status", p.status)
-    new_price = payload.get("retail_price", p.retail_price) if "retail_price" in payload else p.retail_price
-    if new_status == ProductStatus.active and new_price is None:
-        raise AppError("An active product needs a retail price", "price_required", 422)
     if new_status == ProductStatus.archived and p.archived_at is None:
         payload["archived_at"] = datetime.now(UTC)
     elif new_status != ProductStatus.archived:
@@ -273,6 +330,8 @@ def _update_product(db, product_id: int, payload: dict, user, request) -> Produc
 @router.put("/products/{product_id}", response_model=ProductAdminDetailOut, tags=["Admin · Products"])
 def replace_product(product_id: int, data: ProductCreate, db: DB, user: StaffUser, request: Request):
     payload = data.model_dump(exclude={"pricing_tiers", "units", "variants", "attributes"})
+    if "stock_quantity" not in data.model_fields_set:
+        payload.pop("stock_quantity", None)  # never reset stock to the schema default
     return _update_product(db, product_id, payload, user, request)
 
 
@@ -437,8 +496,9 @@ def _variant_sku_free(db, sku: str, exclude: int | None = None):
 @router.post("/products/{product_id}/variants", response_model=VariantOut, status_code=201, tags=["Admin · Products"])
 def create_variant(product_id: int, data: VariantIn, db: DB, user: StaffUser):
     p = get_or_404(db, Product, product_id, "Product")
-    _variant_sku_free(db, data.sku)
-    v = ProductVariant(**data.model_dump(exclude={"stock_quantity"}), stock_quantity=0)
+    values = _variant_values(db, data, p.sku, set())
+    values.pop("stock_quantity", None)
+    v = ProductVariant(**values, stock_quantity=0)
     p.variants.append(v)
     db.flush()
     if data.stock_quantity:
@@ -461,6 +521,9 @@ def _own_variant(db, product_id: int, variant_id: int) -> ProductVariant:
 def update_variant(product_id: int, variant_id: int, data: VariantUpdate, db: DB, user: StaffUser):
     v = _own_variant(db, product_id, variant_id)
     payload = data.model_dump(exclude_unset=True)
+    for keep in ("sku", "name", "options", "sort_order", "is_active"):
+        if keep in payload and payload[keep] is None:
+            payload.pop(keep)
     if payload.get("sku"):
         _variant_sku_free(db, payload["sku"], v.id)
     stock = payload.pop("stock_quantity", None)
@@ -562,12 +625,13 @@ def list_units(product_id: int, db: DB):
 @router.post("/products/{product_id}/units", response_model=UnitOut, status_code=201, tags=["Admin · Products"])
 def create_unit(product_id: int, data: UnitIn, db: DB, user: StaffUser):
     p = get_or_404(db, Product, product_id, "Product")
-    if any(u.code == data.code for u in p.units):
-        raise Conflict(f"Unit '{data.code}' already exists for this product")
-    if data.is_default:
+    values = _unit_values(data)
+    if any(u.code == values["code"] for u in p.units):
+        raise Conflict(f"Unit '{values['code']}' already exists for this product", "unit_duplicate")
+    if values["is_default"]:
         for u in p.units:
             u.is_default = False
-    u = ProductUnit(**data.model_dump())
+    u = ProductUnit(**values)
     p.units.append(u)
     db.commit()
     return u
@@ -579,7 +643,7 @@ def update_unit(product_id: int, unit_id: int, data: UnitUpdate, db: DB, user: S
     u = db.get(ProductUnit, unit_id)
     if u is None or u.product_id != product_id:
         raise NotFound("Unit")
-    payload = data.model_dump(exclude_unset=True)
+    payload = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
     if payload.get("is_default"):
         for other in u.product.units:
             other.is_default = False

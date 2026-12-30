@@ -21,8 +21,8 @@
     <section class="card card-pad">
       <h3>Informations générales</h3>
       <div class="form-grid">
-        <div class="field full"><label for="name">Nom *</label><input id="name" class="input" formControlName="name" /></div>
-        <div class="field"><label for="sku">SKU *</label><input id="sku" class="input" formControlName="sku" /></div>
+        <div class="field full"><label for="name">Nom</label><input id="name" class="input" formControlName="name" placeholder="Facultatif — à compléter plus tard" /></div>
+        <div class="field"><label for="sku">SKU</label><input id="sku" class="input" formControlName="sku" placeholder="généré automatiquement" /></div>
         <div class="field"><label for="ref">Référence interne</label><input id="ref" class="input" formControlName="internal_ref" /></div>
         <div class="field full"><label for="slug">Slug URL</label><input id="slug" class="input" formControlName="slug" placeholder="généré automatiquement" /></div>
         <div class="field full"><label for="sd">Description courte</label><input id="sd" class="input" formControlName="short_description" maxlength="500" /></div>
@@ -83,12 +83,12 @@
 
       <h4>Tarifs dégressifs</h4>
       <table class="table compact">
-        <thead><tr><th>Groupe</th><th>Qté min *</th><th>Qté max</th><th>Prix unitaire *</th><th></th></tr></thead>
+        <thead><tr><th>Groupe</th><th>Qté min</th><th>Qté max</th><th>Prix unitaire</th><th></th></tr></thead>
         <tbody>
           @for (g of tierGroups(); track $index; let i = $index) {
             <tr [formGroup]="g">
               <td><select class="select input-sm" formControlName="price_group">@for (k of ['all', 'retail', 'wholesale', 'business']; track k) { <option [value]="k">{{ groupFr[k] }}</option> }</select></td>
-              <td><input class="input input-sm" type="number" min="1" formControlName="min_quantity" /></td>
+              <td><input class="input input-sm" type="number" min="1" formControlName="min_quantity" placeholder="1" /></td>
               <td><input class="input input-sm" type="number" min="1" formControlName="max_quantity" placeholder="∞" /></td>
               <td><input class="input input-sm" type="number" step="0.001" min="0" formControlName="unit_price" /></td>
               <td><button type="button" class="icon-btn" (click)="removeTier(i)" aria-label="Supprimer"><app-icon [name]="'trash'" [size]="16" /></button></td>
@@ -97,22 +97,22 @@
         </tbody>
       </table>
       <button type="button" class="btn btn-light btn-sm" (click)="addTier()"><app-icon [name]="'plus'" [size]="16" /> Ajouter un palier</button>
-      <p class="hint">Les quantités s'entendent en unités de base. Le serveur refuse les paliers qui se chevauchent.</p>
+      <p class="hint">Les quantités s'entendent en unités de base. Un palier sans prix est ignoré. Le serveur refuse les paliers qui se chevauchent.</p>
     </section>
 
     <section class="card card-pad">
       <h3>Conditionnements & quantités</h3>
       <div class="form-grid three">
-        <div class="field"><label for="bu">Unité de base *</label><input id="bu" class="input" formControlName="base_unit_label" placeholder="unité, rouleau, kg…" /></div>
-        <div class="field"><label for="moq">Quantité minimum (MOQ) *</label><input id="moq" class="input" type="number" min="1" formControlName="moq" /></div>
-        <div class="field"><label for="st">Pas de commande</label><input id="st" class="input" type="number" min="1" formControlName="order_step" /></div>
+        <div class="field"><label for="bu">Unité de base</label><input id="bu" class="input" formControlName="base_unit_label" placeholder="unité, rouleau, kg…" /></div>
+        <div class="field"><label for="moq">Quantité minimum (MOQ)</label><input id="moq" class="input" type="number" min="1" formControlName="moq" placeholder="1" /></div>
+        <div class="field"><label for="st">Pas de commande</label><input id="st" class="input" type="number" min="1" formControlName="order_step" placeholder="1" /></div>
       </div>
       <table class="table compact">
-        <thead><tr><th>Code *</th><th>Libellé *</th><th>Unités de base</th><th>Défaut</th><th>Actif</th><th></th></tr></thead>
+        <thead><tr><th>Code</th><th>Libellé</th><th>Unités de base</th><th>Défaut</th><th>Actif</th><th></th></tr></thead>
         <tbody>
           @for (g of unitGroups(); track $index; let i = $index) {
             <tr [formGroup]="g">
-              <td><input class="input input-sm" formControlName="code" [readonly]="!!g.value.id" placeholder="carton" /></td>
+              <td><input class="input input-sm" formControlName="code" [readonly]="!!g.value.id" placeholder="auto" /></td>
               <td><input class="input input-sm" formControlName="label" placeholder="Carton de 50" /></td>
               <td><input class="input input-sm" type="number" min="1" formControlName="units_per" /></td>
               <td><input type="checkbox" formControlName="is_default" /></td>
@@ -143,8 +143,8 @@
               </tr>
             }
             <tr [formGroup]="variantForm" class="new">
-              <td><input class="input input-sm" formControlName="sku" placeholder="SKU" /></td>
-              <td><input class="input input-sm" formControlName="name" placeholder="Nom" /></td>
+              <td><input class="input input-sm" formControlName="sku" placeholder="SKU (auto)" /></td>
+              <td><input class="input input-sm" formControlName="name" placeholder="Nom (facultatif)" /></td>
               <td><input class="input input-sm" type="number" step="0.001" formControlName="retail_price" /></td>
               <td><input class="input input-sm" type="number" step="0.001" formControlName="wholesale_price" /></td>
               <td><input class="input input-sm" type="number" min="0" formControlName="stock_quantity" /></td>

@@ -75,9 +75,10 @@ def _check_parent(db, parent_id: int | None, self_id: int | None = None):
 
 @router.post("", response_model=CategoryOut, status_code=201)
 def create_category(data: CategoryCreate, db: DB, user: StaffUser, request: Request):
+    """Nothing is mandatory: an empty name becomes 'Nouvelle catégorie' and the slug is always made unique."""
     _check_parent(db, data.parent_id)
-    c = ProductCategory(**data.model_dump(exclude={"slug"}))
-    c.slug = data.slug or unique_slug(db, ProductCategory, data.name)
+    c = ProductCategory(**data.model_dump(exclude={"slug", "name"}), name=data.name or "Nouvelle catégorie")
+    c.slug = unique_slug(db, ProductCategory, data.slug or c.name)
     db.add(c)
     db.flush()
     audit(db, user, "create", "category", c.id, {"name": c.name}, request)
@@ -93,8 +94,9 @@ def _update(db, category_id: int, payload: dict, user, request):
         payload["slug"] = unique_slug(db, ProductCategory, payload["slug"], exclude_id=c.id)
     else:
         payload.pop("slug", None)
-    if "name" in payload and payload["name"] is None:
-        payload.pop("name")
+    for keep in ("name", "sort_order", "is_active"):  # blank keeps the current value
+        if keep in payload and payload[keep] is None:
+            payload.pop(keep)
     changes = apply_updates(c, payload)
     audit(db, user, "update", "category", c.id, changes, request)
     db.commit()

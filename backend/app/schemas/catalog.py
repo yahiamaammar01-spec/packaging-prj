@@ -10,10 +10,29 @@ PriceIn = Decimal  # validated with ge=0 below
 SLUG = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 
 
+class Lenient(BaseModel):
+    """Admin input where nothing is mandatory: blank text becomes null, and a null/blank value for a field
+    that has a default (MOQ, units, flags…) falls back to that default instead of being rejected."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_to_default(cls, data):
+        if not isinstance(data, dict):
+            return data
+        out = {}
+        for k, v in data.items():
+            if isinstance(v, str):
+                v = v.strip() or None
+            field = cls.model_fields.get(k)
+            if v is None and field is not None and field.default is not None and not field.is_required():
+                continue  # use the field default
+            out[k] = v
+        return out
+
 # ---------- Categories ----------
-class CategoryBase(BaseModel):
-    name: str = Field(min_length=2, max_length=160)
-    slug: str | None = Field(default=None, max_length=180, pattern=SLUG)
+class CategoryBase(Lenient):
+    name: str | None = Field(default=None, max_length=160)
+    slug: str | None = Field(default=None, max_length=180)
     parent_id: int | None = None
     description: str | None = None
     icon: str | None = Field(default=None, max_length=60)
@@ -28,9 +47,9 @@ class CategoryCreate(CategoryBase):
     pass
 
 
-class CategoryUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=160)
-    slug: str | None = Field(default=None, max_length=180, pattern=SLUG)
+class CategoryUpdate(Lenient):
+    name: str | None = Field(default=None, max_length=160)
+    slug: str | None = Field(default=None, max_length=180)
     parent_id: int | None = None
     description: str | None = None
     icon: str | None = None
@@ -58,9 +77,9 @@ class CategoryOut(ORMModel):
 
 
 # ---------- Attributes ----------
-class AttributeIn(BaseModel):
-    code: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9_]+$")
-    name: str = Field(min_length=1, max_length=160)
+class AttributeIn(Lenient):
+    code: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=160)
     data_type: AttributeType = AttributeType.text
     unit: str | None = Field(default=None, max_length=20)
     options: list[str] | None = None
@@ -68,7 +87,7 @@ class AttributeIn(BaseModel):
     sort_order: int = 0
 
 
-class AttributeUpdate(BaseModel):
+class AttributeUpdate(Lenient):
     name: str | None = None
     data_type: AttributeType | None = None
     unit: str | None = None
@@ -77,8 +96,15 @@ class AttributeUpdate(BaseModel):
     sort_order: int | None = None
 
 
-class AttributeOut(AttributeIn, ORMModel):
+class AttributeOut(ORMModel):
     id: int
+    code: str
+    name: str
+    data_type: AttributeType
+    unit: str | None
+    options: list[str] | None
+    is_filterable: bool
+    sort_order: int
 
 
 class AttributeValueIn(BaseModel):
@@ -118,9 +144,9 @@ class ImageUrlIn(BaseModel):
 
 
 # ---------- Variants ----------
-class VariantIn(BaseModel):
-    sku: str = Field(min_length=1, max_length=80)
-    name: str = Field(min_length=1, max_length=160)
+class VariantIn(Lenient):
+    sku: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=160)
     options: dict[str, str] = {}
     retail_price: Decimal | None = Field(default=None, ge=0)
     wholesale_price: Decimal | None = Field(default=None, ge=0)
@@ -129,7 +155,7 @@ class VariantIn(BaseModel):
     is_active: bool = True
 
 
-class VariantUpdate(BaseModel):
+class VariantUpdate(Lenient):
     sku: str | None = None
     name: str | None = None
     options: dict[str, str] | None = None
@@ -185,30 +211,35 @@ class TierOut(ORMModel):
 
 
 # ---------- Units ----------
-class UnitIn(BaseModel):
-    code: str = Field(min_length=1, max_length=30, pattern=r"^[a-z0-9_]+$")
-    label: str = Field(min_length=1, max_length=60)
+class UnitIn(Lenient):
+    code: str | None = Field(default=None, max_length=30)
+    label: str | None = Field(default=None, max_length=60)
     units_per: int = Field(default=1, ge=1)
     is_default: bool = False
     is_active: bool = True
 
 
-class UnitUpdate(BaseModel):
+class UnitUpdate(Lenient):
     label: str | None = None
     units_per: int | None = Field(default=None, ge=1)
     is_default: bool | None = None
     is_active: bool | None = None
 
 
-class UnitOut(UnitIn, ORMModel):
+class UnitOut(ORMModel):
     id: int
+    code: str
+    label: str
+    units_per: int
+    is_default: bool
+    is_active: bool
 
 
 # ---------- Products ----------
-class ProductBase(BaseModel):
-    name: str = Field(min_length=2, max_length=220)
-    sku: str = Field(min_length=1, max_length=80)
-    slug: str | None = Field(default=None, max_length=240, pattern=SLUG)
+class ProductBase(Lenient):
+    name: str | None = Field(default=None, max_length=220)
+    sku: str | None = Field(default=None, max_length=80)
+    slug: str | None = Field(default=None, max_length=240)
     internal_ref: str | None = Field(default=None, max_length=80)
     short_description: str | None = Field(default=None, max_length=500)
     description: str | None = None
@@ -255,12 +286,12 @@ class ProductCreate(ProductBase):
     attributes: list[AttributeValueIn] | None = None
 
 
-class ProductUpdate(BaseModel):
+class ProductUpdate(Lenient):
     """PATCH semantics: only provided fields change."""
 
-    name: str | None = Field(default=None, min_length=2, max_length=220)
-    sku: str | None = Field(default=None, min_length=1, max_length=80)
-    slug: str | None = Field(default=None, max_length=240, pattern=SLUG)
+    name: str | None = Field(default=None, max_length=220)
+    sku: str | None = Field(default=None, max_length=80)
+    slug: str | None = Field(default=None, max_length=240)
     internal_ref: str | None = None
     short_description: str | None = Field(default=None, max_length=500)
     description: str | None = None

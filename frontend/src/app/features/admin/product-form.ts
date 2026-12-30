@@ -38,8 +38,9 @@ export class AdminProductForm {
   readonly isNew = computed(() => !this.id() || this.id() === 'nouveau');
 
   readonly form = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
-    sku: ['', Validators.required],
+    // Nothing is mandatory: the server fills blanks (generated SKU, placeholder name flagged "à vérifier", defaults).
+    name: [''],
+    sku: [''],
     slug: [''],
     internal_ref: [''],
     short_description: [''],
@@ -49,9 +50,9 @@ export class AdminProductForm {
     material: [''], color: [''], packaging_type: [''], available_sizes: [''],
     length: [null as number | null], width: [null as number | null], height: [null as number | null], dimension_unit: ['cm'],
     thickness: [null as number | null], thickness_unit: ['µm'], weight: [null as number | null], weight_unit: ['kg'],
-    base_unit_label: ['unité', Validators.required],
-    moq: [1, [Validators.required, Validators.min(1)]],
-    order_step: [1, [Validators.required, Validators.min(1)]],
+    base_unit_label: ['unité'],
+    moq: [1 as number | null, Validators.min(1)],
+    order_step: [1 as number | null, Validators.min(1)],
     retail_price: [null as number | null, Validators.min(0)],
     wholesale_price: [null as number | null, Validators.min(0)],
     discount_price: [null as number | null, Validators.min(0)],
@@ -64,7 +65,7 @@ export class AdminProductForm {
   readonly tiers = this.fb.array<FormGroup>([]);
   readonly units = this.fb.array<FormGroup>([]);
   readonly attrValues = signal<Record<number, string>>({});
-  readonly variantForm = this.fb.group({ sku: ['', Validators.required], name: ['', Validators.required], retail_price: [null as number | null], wholesale_price: [null as number | null], stock_quantity: [0] });
+  readonly variantForm = this.fb.group({ sku: [''], name: [''], retail_price: [null as number | null], wholesale_price: [null as number | null], stock_quantity: [0] });
 
   ngOnInit(): void {
     if (!this.isNew()) this.load(Number(this.id()));
@@ -105,8 +106,8 @@ export class AdminProductForm {
   addTier(t?: Partial<Tier>): void {
     this.tiers.push(this.fb.group({
       id: [t?.id ?? null], price_group: [t?.price_group ?? 'all'],
-      min_quantity: [t?.min_quantity ?? null, [Validators.required, Validators.min(1)]],
-      max_quantity: [t?.max_quantity ?? null], unit_price: [t?.unit_price ?? null, [Validators.required, Validators.min(0)]],
+      min_quantity: [t?.min_quantity ?? null, Validators.min(1)],
+      max_quantity: [t?.max_quantity ?? null, Validators.min(1)], unit_price: [t?.unit_price ?? null, Validators.min(0)],
     }));
   }
   removeTier(i: number): void { this.tiers.removeAt(i); this.tiers.markAsDirty(); }
@@ -114,8 +115,8 @@ export class AdminProductForm {
   // ---- units ----
   addUnit(u?: Partial<Unit>): void {
     this.units.push(this.fb.group({
-      id: [u?.id ?? null], code: [u?.code ?? '', [Validators.required, Validators.pattern(/^[a-z0-9_]+$/)]], label: [u?.label ?? '', Validators.required],
-      units_per: [u?.units_per ?? 1, [Validators.required, Validators.min(1)]], is_default: [u?.is_default ?? false], is_active: [u?.is_active ?? true],
+      id: [u?.id ?? null], code: [u?.code ?? ''], label: [u?.label ?? ''],
+      units_per: [u?.units_per ?? 1, Validators.min(1)], is_default: [u?.is_default ?? false], is_active: [u?.is_active ?? true],
     }));
   }
   removeUnit(i: number): void {
@@ -139,14 +140,25 @@ export class AdminProductForm {
     v['available_sizes'] = String(this.form.value.available_sizes ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!(v['available_sizes'] as string[]).length) v['available_sizes'] = null;
     for (const k of ['category_id', 'subcategory_id']) v[k] = v[k] ? Number(v[k]) : null;
-    for (const k of ['dimension_unit', 'thickness_unit', 'weight_unit', 'base_unit_label']) if (v[k] === null) delete v[k];
+    // Blank "must-have" fields are left out: the server keeps the current value or applies its default.
+    for (const k of ['name', 'sku', 'moq', 'order_step', 'dimension_unit', 'thickness_unit', 'weight_unit', 'base_unit_label']) if (v[k] === null) delete v[k];
+    if (v['stock_quantity'] === null) v['stock_quantity'] = 0;
     if (v['slug'] === null) delete v['slug'];
     // Existing products: stock only changes through inventory movements (audited), never via the product form.
     if (this.product()) delete v['stock_quantity'];
     return v;
   }
+  /** A tier row without a price means nothing: it is skipped instead of blocking the save. Empty min = 1. */
   private tierPayload(): Tier[] {
-    return this.tiers.getRawValue().map((t) => ({ price_group: t['price_group'], min_quantity: Number(t['min_quantity']), max_quantity: t['max_quantity'] ? Number(t['max_quantity']) : null, unit_price: Number(t['unit_price']) }));
+    return this.tiers.getRawValue()
+      .filter((t) => t['unit_price'] !== null && t['unit_price'] !== '')
+      .map((t) => ({ price_group: t['price_group'], min_quantity: t['min_quantity'] ? Number(t['min_quantity']) : 1, max_quantity: t['max_quantity'] ? Number(t['max_quantity']) : null, unit_price: Number(t['unit_price']) }));
+  }
+  /** Units: blanks are completed by the server (code from the label, label "Unité"). */
+  private unitPayload(u: Record<string, unknown>): Record<string, unknown> {
+    const out = nullify({ ...u });
+    if (!out['units_per']) out['units_per'] = 1;
+    return out;
   }
   private attrPayload() {
     return Object.entries(this.attrValues()).filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => ({ attribute_id: Number(k), value: String(v) }));
@@ -164,10 +176,10 @@ export class AdminProductForm {
     const p = this.product();
     let req: Observable<unknown>;
     if (!p) {
-      req = this.api.createProduct({ ...body, pricing_tiers: this.tierPayload(), units: this.units.getRawValue().map(({ id, ...u }) => u), attributes: this.attrPayload() });
+      req = this.api.createProduct({ ...body, pricing_tiers: this.tierPayload(), units: this.units.getRawValue().map(({ id, ...u }) => this.unitPayload(u)), attributes: this.attrPayload() });
     } else {
       const unitOps = this.units.getRawValue().map((u) => {
-        const { id, code, ...rest } = u as Unit & { id: number | null };
+        const { id, code, ...rest } = this.unitPayload(u) as unknown as Unit & { id: number | null };
         return id ? this.api.updateUnit(p.id, id, rest) : this.api.createUnit(p.id, { code, ...rest } as Unit);
       });
       req = this.api.updateProduct(p.id, body).pipe(
@@ -230,7 +242,6 @@ export class AdminProductForm {
   // ---- variants ----
   addVariant(): void {
     const p = this.product(); if (!p) return;
-    if (this.variantForm.invalid) { this.variantForm.markAllAsTouched(); return; }
     this.api.createVariant(p.id, nullify(this.variantForm.getRawValue() as Record<string, unknown>) as Partial<Variant>).subscribe({
       next: (v) => { this.variants.set([...this.variants(), v]); this.variantForm.reset({ stock_quantity: 0 }); },
       error: (e) => this.toast.error(errorMessage(e)),

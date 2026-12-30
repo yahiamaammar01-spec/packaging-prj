@@ -57,8 +57,8 @@ test.describe('Back-office', () => {
     const sku = `E2E-${Date.now()}`;
     await loginAsAdmin(page);
     await page.goto('/admin/produits/nouveau');
-    await page.getByLabel('Nom *').fill(`Produit test ${sku}`);
-    await page.getByLabel('SKU *').fill(sku);
+    await page.getByLabel('Nom', { exact: true }).fill(`Produit test ${sku}`);
+    await page.getByLabel('SKU', { exact: true }).fill(sku);
     await page.getByLabel('Prix détail').fill('2.5');
     await page.getByLabel('Catégorie', { exact: true }).selectOption({ label: 'Emballage alimentaire' });
     await page.getByRole('button', { name: 'Ajouter un palier' }).click();
@@ -75,6 +75,60 @@ test.describe('Back-office', () => {
     await page.locator('app-product-card').getByRole('link').first().click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(sku);
     await expect(page.locator('app-tier-table')).toContainText('2,100');
+  });
+
+  test('a completely empty product can be saved (nothing is mandatory) and is flagged to review', async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto('/admin/produits/nouveau');
+    // clear the pre-filled defaults too
+    await page.getByLabel('Unité de base').fill('');
+    await page.getByLabel('Quantité minimum (MOQ)').fill('');
+    await page.getByLabel('Pas de commande').fill('');
+    await page.getByRole('button', { name: 'Ajouter un palier' }).click(); // an empty tier row must not block the save
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/admin\/produits\/\d+$/);
+    await expect(page.locator('.head h1')).toContainText(/Produit PRD-\d{6}/);
+    await expect(page.locator('.alert-warning')).toContainText('Nom à compléter');
+    await expect(page.locator('.head app-status')).toContainText('Brouillon');
+    await expect(page.getByLabel('Quantité minimum (MOQ)')).toHaveValue('1');
+
+    // naming it later clears the "to review" flag; an empty variant row can be added too
+    await page.getByLabel('Nom', { exact: true }).fill('Produit complété E2E');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(page.locator('.head h1')).toHaveText('Produit complété E2E');
+    await expect(page.locator('.alert-warning')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    // (values are bound as DOM properties, so read them instead of matching the value attribute)
+    await expect.poll(() => page.locator('table.compact input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value).filter((v) => /^PRD-\d{6}-V1$/.test(v)).length)).toBe(2);
+  });
+
+  test('a category and an attribute can be saved with every field empty', async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto('/admin/categories');
+    await page.getByRole('button', { name: 'Nouvelle', exact: true }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.locator('.toast, [role=status]').first()).toContainText('Catégorie enregistrée');
+    await expect(page.getByRole('row', { name: /Nouvelle catégorie/ }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Nouvel attribut' }).click();
+    await page.getByLabel('Nom', { exact: true }).fill('Grammage E2E');
+    await page.locator('.attr-form').getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.getByRole('row', { name: /Grammage E2E/ })).toContainText('grammage_e2e');
+  });
+
+  test('every admin screen opens without errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await loginAsAdmin(page);
+    for (const path of ['/admin', '/admin/produits', '/admin/produits/nouveau', '/admin/categories', '/admin/commandes', '/admin/devis',
+      '/admin/clients', '/admin/stock', '/admin/import', '/admin/messages', '/admin/parametres']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(page.locator('.alert-error')).toHaveCount(0);
+    }
+    expect(errors, errors.join('\n')).toEqual([]);
   });
 
   test('stock adjustment is recorded in the movement history', async ({ page }) => {

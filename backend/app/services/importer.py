@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 from openpyxl import Workbook, load_workbook
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
@@ -213,9 +213,9 @@ def build_preview(db: Session, filename: str, data: bytes, mode: ImportMode, use
     headers, raw_rows, notes = read_rows(filename, data)
     mapping = _map_columns(headers)
     unmapped = [h for h in headers if h and h not in mapping]
-    if "sku" not in mapping.values() or "name" not in mapping.values():
+    if "sku" not in mapping.values() and "name" not in mapping.values():
         raise AppError(
-            "The file needs at least a SKU/Référence column and a Name/Désignation column",
+            "The file needs a SKU/Référence column or a Name/Désignation column",
             "missing_required_columns", 422, {"headers": headers, "mapping": mapping},
         )
 
@@ -264,14 +264,13 @@ def build_preview(db: Session, filename: str, data: bytes, mode: ImportMode, use
                 errors.append(f"{field}: invalid value '{v}' ({exc})" if str(exc) else f"{field}: invalid value '{v}'")
 
         sku = parsed.get("sku")
-        if not sku:
-            errors.append("SKU is missing")
-        elif sku.lower() in seen:
+        if sku and sku.lower() in seen:
             errors.append(f"Duplicate SKU in file (also row {seen[sku.lower()]})")
-        else:
+        elif sku:
             seen[sku.lower()] = idx
-        if not parsed.get("name"):
-            errors.append("Name is missing")
+        # Nothing is mandatory for a new product: a missing SKU is generated when applying, a missing name gets a
+        # neutral placeholder; both are flagged "to review" (never presented as real data).
+        missing_sku, missing_name = not sku, not parsed.get("name")
         if parsed.get("moq") == 0:
             errors.append("MOQ must be at least 1")
         if parsed.get("discount_price") and parsed.get("retail_price") and Decimal(parsed["discount_price"]) >= Decimal(parsed["retail_price"]):
@@ -300,7 +299,11 @@ def build_preview(db: Session, filename: str, data: bytes, mode: ImportMode, use
         if product is None:
             if mode == ImportMode.update_only:
                 action = "skip"
-                warnings.append("SKU not found and mode is 'update only'")
+                warnings.append("SKU missing (update only needs it)" if missing_sku else "SKU not found and mode is 'update only'")
+            if missing_sku:
+                review.append("SKU generated")
+            if missing_name:
+                review.append("name to complete")
             if "retail_price" not in parsed:
                 review.append("retail price missing")
             if "stock_quantity" not in parsed:
@@ -413,8 +416,18 @@ def _create_product(db: Session, d: dict, review: list[str], user: User, job_id:
     status = d.get("status", "active" if has_price and not review else "draft")
     if not has_price and status == "active":
         status = "draft"
+    sku = d.get("sku")
+    if not sku:
+        n = (db.scalar(select(func.max(Product.id))) or 0) + 1
+        while db.scalar(select(Product.id).where(Product.sku == f"PRD-{n:06d}")):
+            n += 1
+        sku = f"PRD-{n:06d}"
+    elif db.scalar(select(Product.id).where(Product.sku == sku)):
+        raise AppError(f"SKU '{sku}' is already used", "sku_taken", 409)
+    name = d.get("name") or f"Produit {sku}"
+    d = {k: v for k, v in d.items() if k not in ("sku", "name")}
     p = Product(
-        sku=d["sku"], name=d["name"], slug=unique_slug(db, Product, f"{d['name']}-{d['sku']}"),
+        sku=sku, name=name, slug=unique_slug(db, Product, f"{name}-{sku}"),
         category_id=d.get("category_id"), status=ProductStatus(status),
         needs_review=bool(review), review_notes=("À vérifier : " + ", ".join(review)) if review else None,
         stock_quantity=0,

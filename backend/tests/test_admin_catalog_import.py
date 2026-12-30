@@ -120,6 +120,18 @@ def test_excel_import_preview_confirm_and_no_blank_overwrite(client, admin):
     assert {"NEW-001", "NEW-002", "DEMO-ADH-48"} <= skus
 
 
+def test_import_rows_without_sku_or_name_are_created_for_review(client, admin):
+    csv = "sku;name;prix\n;Etiquette ronde 40 mm;0.030\nNOSKU-NAME;;1.000\n".encode("utf-8")
+    job = client.post(f"{API}/admin/import/preview", headers=admin, data={"mode": "upsert"}, files={"file": ("p.csv", csv, "text/csv")}).json()
+    assert job["summary"]["create"] == 2 and job["summary"]["error"] == 0 and job["summary"]["needs_review"] == 2
+    rep = client.post(f"{API}/admin/import/{job['id']}/apply", headers=admin, json={"confirm": True}).json()["report"]
+    assert rep["counts"]["created"] == 2, rep
+    items = client.get(f"{API}/admin/products", params={"q": "Etiquette ronde"}, headers=admin).json()["items"]
+    assert items[0]["sku"].startswith("PRD-") and items[0]["needs_review"] and items[0]["status"] == "draft"
+    named = client.get(f"{API}/admin/products", params={"q": "NOSKU-NAME"}, headers=admin).json()["items"][0]
+    assert named["name"] == "Produit NOSKU-NAME" and named["needs_review"]
+
+
 def test_csv_import_create_only_skips_existing(client, admin):
     csv = "sku;name;prix;stock\nDEMO-ADH-48;Ruban;9.999;1\nCSV-1;Etiquette 50x30;0.020;10000\n".encode("utf-8")
     job = client.post(f"{API}/admin/import/preview", headers=admin, data={"mode": "create_only"}, files={"file": ("p.csv", csv, "text/csv")}).json()

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Attribute, Category } from '../../core/models/api.models';
 import { AdminApi } from '../../core/services/admin-api';
 import { errorMessage } from '../../core/services/api';
@@ -36,7 +36,7 @@ import { nullify } from './admin-shared';
         @if (catOpen()) {
           <form [formGroup]="cat" (ngSubmit)="saveCat()" class="stack">
             <h3>{{ cat.value.id ? 'Modifier la catégorie' : 'Nouvelle catégorie' }}</h3>
-            <div class="field"><label for="cn">Nom *</label><input id="cn" class="input" formControlName="name" /></div>
+            <div class="field"><label for="cn">Nom</label><input id="cn" class="input" formControlName="name" placeholder="Nouvelle catégorie" /></div>
             <div class="field"><label for="cs">Slug</label><input id="cs" class="input" formControlName="slug" placeholder="auto" /></div>
             <div class="field"><label for="cp">Catégorie parente</label>
               <select id="cp" class="select" formControlName="parent_id"><option [ngValue]="null">— (niveau principal)</option>
@@ -56,8 +56,8 @@ import { nullify } from './admin-shared';
           @if (attrOpen()) {
             <form [formGroup]="attr" (ngSubmit)="saveAttr()" class="stack attr-form">
               <div class="form-grid">
-                <div class="field"><label for="ac">Code *</label><input id="ac" class="input" formControlName="code" [readonly]="!!attr.value.id" placeholder="grammage" /></div>
-                <div class="field"><label for="an">Nom *</label><input id="an" class="input" formControlName="name" /></div>
+                <div class="field"><label for="ac">Code</label><input id="ac" class="input" formControlName="code" [readonly]="!!attr.value.id" placeholder="auto (depuis le nom)" /></div>
+                <div class="field"><label for="an">Nom</label><input id="an" class="input" formControlName="name" placeholder="Grammage…" /></div>
                 <div class="field"><label for="at">Type</label><select id="at" class="select" formControlName="data_type"><option value="text">Texte</option><option value="number">Nombre</option><option value="boolean">Oui / non</option><option value="select">Liste</option></select></div>
                 <div class="field"><label for="au">Unité</label><input id="au" class="input" formControlName="unit" placeholder="g/m², µm…" /></div>
                 @if (attr.value.data_type === 'select') { <div class="field full"><label for="ao">Options (séparées par des virgules)</label><input id="ao" class="input" formControlName="options" /></div> }
@@ -99,11 +99,11 @@ export class AdminCategories {
   readonly ordered = computed(() => this.roots().flatMap((r) => [r, ...this.categories().filter((c) => c.parent_id === r.id)]));
 
   readonly cat = this.fb.group({
-    id: [null as number | null], name: ['', [Validators.required, Validators.minLength(2)]], slug: [''], parent_id: [null as number | null],
+    id: [null as number | null], name: [''], slug: [''], parent_id: [null as number | null],
     description: [''], icon: ['box'], sort_order: [0], is_active: [true], seo_title: [''], seo_description: [''],
   });
   readonly attr = this.fb.group({
-    id: [null as number | null], code: ['', [Validators.required, Validators.pattern(/^[a-z0-9_]+$/)]], name: ['', Validators.required],
+    id: [null as number | null], code: [''], name: [''],
     data_type: ['text'], unit: [''], options: [''], is_filterable: [false],
   });
 
@@ -139,10 +139,10 @@ export class AdminCategories {
     if (this.attr.invalid) { this.attr.markAllAsTouched(); return; }
     const v = this.attr.getRawValue();
     const payload: Record<string, unknown> = {
-      name: v.name, data_type: v.data_type, unit: v.unit || null, is_filterable: v.is_filterable,
+      name: v.name || null, data_type: v.data_type, unit: v.unit || null, is_filterable: v.is_filterable,
       options: v.data_type === 'select' ? String(v.options ?? '').split(',').map((s) => s.trim()).filter(Boolean) : null,
     };
-    if (v.id) payload['id'] = v.id; else payload['code'] = v.code;
+    if (v.id) payload['id'] = v.id; else payload['code'] = v.code || null;
     this.api.saveAttribute(payload as Partial<Attribute>).subscribe({ next: () => { this.attrOpen.set(false); this.load(); }, error: (e) => this.toast.error(errorMessage(e)) });
   }
   deleteAttr(a: Attribute): void {
